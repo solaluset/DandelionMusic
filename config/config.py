@@ -68,21 +68,6 @@ class Config:
     # replace after '0x' with desired hex code ex. '#ff0188' >> "0xff0188"
     EMBED_COLOR: int = "0x4DD4D0"  # converted to int in __init__
 
-    SUPPORTED_EXTENSIONS = (
-        ".webm",
-        ".mp4",
-        ".mp3",
-        ".avi",
-        ".aac",
-        ".wav",
-        ".m4v",
-        ".m4a",
-        ".ogg",
-        ".mov",
-        ".opus",
-        ".flac",
-    )
-
     COOKIE_PATH = "config/cookies/cookies.txt"
 
     GLOBAL_DISABLE_AUTOJOIN_VC = False
@@ -178,9 +163,6 @@ class Config:
         self.to_save = missing
 
         current_cfg.update(loaded_joined)
-        current_cfg["SUPPORTED_EXTENSIONS"] = tuple(
-            current_cfg["SUPPORTED_EXTENSIONS"]
-        )
 
         for key, default in current_cfg.items():
             current_cfg[key] = get_env_var(key, default)

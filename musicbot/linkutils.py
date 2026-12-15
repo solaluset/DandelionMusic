@@ -2,6 +2,7 @@ import asyncio
 import re
 import sys
 from enum import Enum, auto
+from mimetypes import guess_type
 from multiprocessing import current_process
 from traceback import print_exc
 from urllib.parse import urlparse
@@ -195,7 +196,8 @@ def identify_url(url: str) -> SiteTypes | ExtractorT:
     if ie := get_ie(url):
         return ie
 
-    if urlparse(url).path.lower().endswith(config.SUPPORTED_EXTENSIONS):
+    type_, _ = guess_type(urlparse(url).path)
+    if type_ and type_.startswith(("audio/", "video/")):
         return SiteTypes.CUSTOM
 
     # If no match
