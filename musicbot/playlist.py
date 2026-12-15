@@ -44,8 +44,11 @@ class Playlist:
             return
         self.trackname_history.append(trackname)
 
-    def add(self, track: Song):
-        self.playque.append(track)
+    def add(self, track: Song, priority: bool = False):
+        if priority:
+            self.playque.insert(1, track)
+        else:
+            self.playque.append(track)
 
     def has_next(self) -> bool:
         return len(self.playque) >= (2 if self.loop != LoopMode.ALL else 1)

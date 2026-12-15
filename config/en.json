@@ -64,6 +64,8 @@
   "HELP_MOVE_LONG": "Moves song from src_pos to dest_pos. If dest_pos is omitted, moves it to the end.",
   "HELP_YT_SHORT": "Play a supported link or search on youtube",
   "HELP_YT_LONG": "{prefix}p [link/video title/keywords/playlist/soundcloud link/spotify link/bandcamp link/twitter link]",
+  "HELP_PLAY_NEXT_SHORT": "Play song next",
+  "HELP_PLAY_NEXT_LONG": "Play the song right after the current one, omitting the queue",
   "HELP_PLAY_FILE": "Play attached file",
   "HELP_SEARCH_SHORT": "Search song on YouTube",
   "HELP_SEARCH_LONG": "Allows to choose one of {SEARCH_RESULTS} search results for a song",

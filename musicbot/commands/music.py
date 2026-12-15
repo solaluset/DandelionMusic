@@ -121,6 +121,21 @@ class Music(commands.Cog):
             await ctx.audiocontroller.play(ctx, track)
 
     @commands.hybrid_command(
+        name="play-next",
+        description=config.HELP_PLAY_NEXT_LONG,
+        help=config.HELP_PLAY_NEXT_SHORT,
+        aliases=["pn"],
+    )
+    async def _play_next(
+        self,
+        ctx: AudioContext,
+        *,
+        track: str,
+    ):
+        async with ctx.typing():
+            await ctx.audiocontroller.play(ctx, track, priority=True)
+
+    @commands.hybrid_command(
         name="play-file",
         description=config.HELP_PLAY_FILE,
         help=config.HELP_PLAY_FILE,

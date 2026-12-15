@@ -498,7 +498,7 @@ class AudioController:
 
     @needs_waiting
     async def _process_song(
-        self, track: str
+        self, track: str, priority: bool
     ) -> Song | Literal[PLAYLIST, EMPTY_PLAYLIST] | None:
         """Adds the track to the playlist instance
         Starts playing if it is the first song"""
@@ -510,10 +510,12 @@ class AudioController:
             # empty list
             return EMPTY_PLAYLIST
         elif isinstance(loaded_song, Song):
-            self.playlist.add(loaded_song)
+            self.playlist.add(loaded_song, priority)
         else:
+            if priority:
+                loaded_song.reverse()
             for song in loaded_song:
-                self.playlist.add(song)
+                self.playlist.add(song, priority)
             if len(loaded_song) == 1:
                 # special-case one-item playlists
                 loaded_song = loaded_song[0]
@@ -528,12 +530,14 @@ class AudioController:
 
         return loaded_song
 
-    async def play(self, ctx: BasicContext, track: str):
+    async def play(
+        self, ctx: BasicContext, track: str, *, priority: bool = False
+    ):
         # reset timer
         await self.timer.start(True)
 
         try:
-            song = await self._process_song(track)
+            song = await self._process_song(track, priority)
         except SongError as e:
             await ctx.send(e)
             return
