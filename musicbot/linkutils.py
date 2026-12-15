@@ -197,7 +197,13 @@ def identify_url(url: str) -> SiteTypes | ExtractorT:
         return ie
 
     type_, _ = guess_type(urlparse(url).path)
-    if type_ and type_.startswith(("audio/", "video/")):
+    if type_ and type_.startswith(
+        (
+            "audio/",
+            "video/",
+            "application/vnd.apple.mpegurl",  # m3u8
+        )
+    ):
         return SiteTypes.CUSTOM
 
     # If no match
