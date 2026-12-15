@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import random
 import sys
 from collections import defaultdict, deque
 from collections.abc import Coroutine
@@ -498,7 +499,7 @@ class AudioController:
 
     @needs_waiting
     async def _process_song(
-        self, track: str, priority: bool
+        self, track: str, priority: bool, shuffle: bool
     ) -> Song | Literal[PLAYLIST, EMPTY_PLAYLIST] | None:
         """Adds the track to the playlist instance
         Starts playing if it is the first song"""
@@ -514,6 +515,8 @@ class AudioController:
         else:
             if priority:
                 loaded_song.reverse()
+            if shuffle:
+                random.shuffle(loaded_song)
             for song in loaded_song:
                 self.playlist.add(song, priority)
             if len(loaded_song) == 1:
@@ -531,13 +534,18 @@ class AudioController:
         return loaded_song
 
     async def play(
-        self, ctx: BasicContext, track: str, *, priority: bool = False
+        self,
+        ctx: BasicContext,
+        track: str,
+        *,
+        priority: bool = False,
+        shuffle: bool = True,
     ):
         # reset timer
         await self.timer.start(True)
 
         try:
-            song = await self._process_song(track, priority)
+            song = await self._process_song(track, priority, shuffle)
         except SongError as e:
             await ctx.send(e)
             return

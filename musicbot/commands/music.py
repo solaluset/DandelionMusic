@@ -136,6 +136,21 @@ class Music(commands.Cog):
             await ctx.audiocontroller.play(ctx, track, priority=True)
 
     @commands.hybrid_command(
+        name="play-shuffle",
+        description=config.HELP_PLAY_SHUFFLE,
+        help=config.HELP_PLAY_SHUFFLE,
+        aliases=["ps"],
+    )
+    async def _play_shuffle(
+        self,
+        ctx: AudioContext,
+        *,
+        track: str,
+    ):
+        async with ctx.typing():
+            await ctx.audiocontroller.play(ctx, track, shuffle=True)
+
+    @commands.hybrid_command(
         name="play-file",
         description=config.HELP_PLAY_FILE,
         help=config.HELP_PLAY_FILE,
