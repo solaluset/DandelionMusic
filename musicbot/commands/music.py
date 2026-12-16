@@ -115,18 +115,54 @@ class Music(commands.Cog):
         self,
         ctx: AudioContext,
         *,
-        track: str | None = None,
-        file: Attachment | None = None,
+        track: str,
     ):
-        if track is None:
-            if ctx.interaction is None:
-                track = ctx.message.jump_url
-            elif file:
-                track = file.url
-        if track is None:
-            await ctx.send(config.PLAY_ARGS_MISSING)
-            return
+        async with ctx.typing():
+            await ctx.audiocontroller.play(ctx, track)
 
+    @commands.hybrid_command(
+        name="play-next",
+        description=config.HELP_PLAY_NEXT_LONG,
+        help=config.HELP_PLAY_NEXT_SHORT,
+        aliases=["pn"],
+    )
+    async def _play_next(
+        self,
+        ctx: AudioContext,
+        *,
+        track: str,
+    ):
+        async with ctx.typing():
+            await ctx.audiocontroller.play(ctx, track, priority=True)
+
+    @commands.hybrid_command(
+        name="play-shuffle",
+        description=config.HELP_PLAY_SHUFFLE,
+        help=config.HELP_PLAY_SHUFFLE,
+        aliases=["ps"],
+    )
+    async def _play_shuffle(
+        self,
+        ctx: AudioContext,
+        *,
+        track: str,
+    ):
+        async with ctx.typing():
+            await ctx.audiocontroller.play(ctx, track, shuffle=True)
+
+    @commands.hybrid_command(
+        name="play-file",
+        description=config.HELP_PLAY_FILE,
+        help=config.HELP_PLAY_FILE,
+        aliases=["pf"],
+    )
+    async def _play_file(
+        self,
+        ctx: AudioContext,
+        *,
+        file: Attachment,
+    ):
+        track = file.url if ctx.interaction else ctx.message.jump_url
         async with ctx.typing():
             await ctx.audiocontroller.play(ctx, track)
 
