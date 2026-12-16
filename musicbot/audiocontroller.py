@@ -471,7 +471,7 @@ class AudioController:
             raise loader.SongError(config.NOT_CONNECTED_MESSAGE)
 
         try:
-            self.mixer.add_stream(
+            self.mixer.create_stream(
                 discord.PCMVolumeTransformer(
                     audio,
                     self.volume / 100.0,
@@ -641,7 +641,7 @@ class AudioController:
                 return
             future.set_result(None)
 
-        self.mixer.add_stream(
+        self.mixer.create_stream(
             discord.PCMVolumeTransformer(
                 discord.FFmpegPCMAudio(asset(voice_asset)),
                 self.volume / 100.0,

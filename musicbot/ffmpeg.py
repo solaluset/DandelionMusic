@@ -174,25 +174,30 @@ class AudioMixer(AudioSource):
         self._threads.add(thread)
         thread.start()
 
-    def add_stream(
+    def create_stream(
         self,
         source: AudioSource,
         *,
         id_: int | None = None,
         after: Callable[[], None] | None = None,
         rewindable: bool = False,
-    ) -> None:
+    ) -> AudioStream:
         if source.is_opus():
             raise ValueError("source must not be Opus-encoded")
 
+        stream = AudioStream(source, after=after, rewindable=rewindable)
+        self._create_thread(stream.reader)
+
+        self.add_stream(id_, stream)
+
+        return stream
+
+    def add_stream(self, id_: int | None, stream: AudioStream) -> None:
         if id_ is None:
             id_ = max(self.streams, default=0) + 1
         elif id_ in self.streams:
             raise ValueError(f"stream with id {id_} already exists")
-        self.streams[id_] = stream = AudioStream(
-            source, after=after, rewindable=rewindable
-        )
-        self._create_thread(stream.reader)
+        self.streams[id_] = stream
 
         self._stop_mark = None
         if not self.client.is_playing():
@@ -211,13 +216,11 @@ class AudioMixer(AudioSource):
 
     def _stop_stream_once(self, id_: int) -> None:
         stream = self.streams.pop(id_, None)
-        if stream:
-            stream.cleanup()
-            if stream.after:
-                try:
-                    stream.after()
-                except Exception:  # noqa: BLE001
-                    print_exc(file=sys.stderr)
+        if stream and stream.after:
+            try:
+                stream.after()
+            except Exception:  # noqa: BLE001
+                print_exc(file=sys.stderr)
 
         if not self.streams and self.client.is_playing():
             stop_mark = self._stop_mark = object()
@@ -254,7 +257,7 @@ class AudioMixer(AudioSource):
                 self.streams[id_] = current_stream
 
         frames = tuple(self.rewinds[id_])[-frame_count:]
-        self.add_stream(
+        self.create_stream(
             AudioRewind(frames),
             id_=id_,
             after=restore,
