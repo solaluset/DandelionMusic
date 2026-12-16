@@ -200,9 +200,9 @@ class AudioMixer(AudioSource):
             raise ValueError("source must not be Opus-encoded")
 
         stream = AudioStream(source, after=after, rewindable=rewindable)
-        self._create_thread(stream.reader)
         handle = AudioStreamHandle(stream)
         weakref.finalize(handle, stream.cleanup)
+        self._create_thread(stream.reader)
 
         self.add_stream(id_, handle)
 
