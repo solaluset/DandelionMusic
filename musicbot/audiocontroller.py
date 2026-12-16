@@ -130,7 +130,7 @@ class AudioController:
 
     def get_current_song_time(self) -> int:
         return (self.current_song.start or 0) + round(
-            self.mixer.get_stream(0).read_frames / FRAMES_PER_SECOND
+            self.mixer.get_stream(0).stream.read_frames / FRAMES_PER_SECOND
         )
 
     @property
@@ -141,7 +141,7 @@ class AudioController:
     def volume(self, value: int):
         self._volume = value
         try:
-            self.mixer.get_stream(0).source.volume = value / 100.0
+            self.mixer.get_stream(0).stream.source.volume = value / 100.0
         except AttributeError:
             pass
         except Exception:  # noqa: BLE001
@@ -179,8 +179,8 @@ class AudioController:
             self.last_view = self.last_view_data = None
             return None
 
-        stream = self.mixer.get_stream(0)
-        is_playing = stream and not stream.paused
+        handle = self.mixer.get_stream(0)
+        is_playing = handle and not handle.stream.paused
 
         view_data = {
             "has_prev": self.playlist.has_prev(),
@@ -323,12 +323,12 @@ class AudioController:
         return history_string
 
     def pause(self):
-        if self.mixer and (stream := self.mixer.get_stream(0)):
-            if not stream.paused:
-                stream.paused = True
+        if self.mixer and (handle := self.mixer.get_stream(0)):
+            if not handle.stream.paused:
+                handle.stream.paused = True
                 self.add_task(self.timer.start(True))
                 return PauseState.PAUSED
-            stream.paused = False
+            handle.stream.paused = False
             return PauseState.RESUMED
         return PauseState.NOTHING_TO_PAUSE
 

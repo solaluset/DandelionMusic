@@ -3,6 +3,7 @@ import inspect
 import subprocess
 import sys
 import time
+import weakref
 from collections import defaultdict, deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -122,10 +123,20 @@ class AudioStream:
             pass
 
 
+@dataclass(frozen=True, slots=True, weakref_slot=True)
+class AudioStreamHandle:
+    """
+    Wrapper around stream to allow finalize() to work
+    When handle is garbage collected, the stream is cleaned up
+    """
+
+    stream: AudioStream
+
+
 class AudioMixer(AudioSource):
     def __init__(self, client: VoiceClient):
         self.client = client
-        self.streams: dict[int, AudioStream] = {}
+        self.streams: dict[int, AudioStreamHandle] = {}
         self.rewinds: defaultdict[int, deque[bytes]] = defaultdict(
             lambda: deque(maxlen=MAX_REWIND_FRAMES)
         )
@@ -139,9 +150,9 @@ class AudioMixer(AudioSource):
             SILENCE,
         )
 
-    def _read_streams(self) -> Iterable[AudioStream]:
+    def _read_streams(self) -> Iterable[bytes]:
         for id_ in tuple(self.streams):
-            stream = self.streams[id_]
+            stream = self.streams[id_].stream
             if stream.paused:
                 continue
 
@@ -181,44 +192,46 @@ class AudioMixer(AudioSource):
         id_: int | None = None,
         after: Callable[[], None] | None = None,
         rewindable: bool = False,
-    ) -> AudioStream:
+    ) -> AudioStreamHandle:
         if source.is_opus():
             raise ValueError("source must not be Opus-encoded")
 
         stream = AudioStream(source, after=after, rewindable=rewindable)
         self._create_thread(stream.reader)
+        handle = AudioStreamHandle(stream)
+        weakref.finalize(handle, stream.cleanup)
 
-        self.add_stream(id_, stream)
+        self.add_stream(id_, handle)
 
-        return stream
+        return handle
 
-    def add_stream(self, id_: int | None, stream: AudioStream) -> None:
+    def add_stream(self, id_: int | None, handle: AudioStreamHandle) -> None:
         if id_ is None:
             id_ = max(self.streams, default=0) + 1
         elif id_ in self.streams:
             raise ValueError(f"stream with id {id_} already exists")
-        self.streams[id_] = stream
+        self.streams[id_] = handle
 
         self._stop_mark = None
         if not self.client.is_playing():
             self.client.play(self)
 
-    def get_stream(self, id_: int) -> AudioStream | None:
+    def get_stream(self, id_: int) -> AudioStreamHandle | None:
         return self.streams.get(id_)
 
     def stop_stream(self, id_: int) -> None:
-        stream = self.streams.get(id_)
-        if stream and isinstance(stream.source, AudioRewind):
+        handle = self.streams.get(id_)
+        if handle and isinstance(handle.stream.source, AudioRewind):
             # stop the rewind
             self._stop_stream_once(id_)
         # stop actual stream
         self._stop_stream_once(id_)
 
     def _stop_stream_once(self, id_: int) -> None:
-        stream = self.streams.pop(id_, None)
-        if stream and stream.after:
+        handle = self.streams.pop(id_, None)
+        if handle and handle.stream.after:
             try:
-                stream.after()
+                handle.stream.after()
             except Exception:  # noqa: BLE001
                 print_exc(file=sys.stderr)
 
@@ -234,9 +247,10 @@ class AudioMixer(AudioSource):
             self._create_thread(stop)
 
     def fast_forward_stream(self, id_: int, frame_count: int) -> None:
-        stream = self.streams.get(id_)
-        if not stream:
+        handle = self.streams.get(id_)
+        if not handle:
             return
+        stream = handle.stream
 
         stream.paused = True
         for _ in range(frame_count):
@@ -245,16 +259,18 @@ class AudioMixer(AudioSource):
         stream.paused = False
 
     def rewind_stream(self, id_: int, frame_count: int) -> int:
-        current_stream = self.streams.get(id_)
-        if current_stream and isinstance(current_stream.source, AudioRewind):
+        current_handle = self.streams.get(id_)
+        if current_handle and isinstance(
+            current_handle.stream.source, AudioRewind
+        ):
             # this stream is already a rewind, unwrap
             self._stop_stream_once(id_)
 
-        current_stream = self.streams.pop(id_, None)
+        current_handle = self.streams.pop(id_, None)
 
         def restore():
-            if current_stream:
-                self.streams[id_] = current_stream
+            if current_handle:
+                self.streams[id_] = current_handle
 
         frames = tuple(self.rewinds[id_])[-frame_count:]
         self.create_stream(
