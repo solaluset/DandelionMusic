@@ -455,9 +455,8 @@ class AudioController:
             await self.bot.loop.run_in_executor(None, audio.read)
             audio._check_process_returncode()
             if error := audio._current_error:
-                print("FFmpeg error:", error, file=sys.stderr)
-                self.next_song(forced=True)
-                return
+                self.bot.loop.call_soon(lambda: self.next_song(forced=True))
+                raise SongError(config.SONGINFO_ERROR) from error
         finally:
             waiting_task.cancel()
             self.stop_waiting()
