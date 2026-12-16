@@ -74,6 +74,9 @@ class FFmpegPCMAudio(BasePCMAudio):
             "1",
             "-reconnect_delay_max",
             "5",
+            # in microseconds
+            "-timeout",
+            "5000000",
         )
         try:
             c_index = new_args.index("-c")
