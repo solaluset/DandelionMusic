@@ -2,7 +2,7 @@ discord.py[voice,speed]==2.7.1
 # https://github.com/solaluset/DandelionMusic/issues/435
 davey<0.2
 discord-py-paginators==0.3.0
-yt-dlp[default,curl-cffi]==2026.12.12
+yt-dlp[default,curl-cffi,deno]==2026.12.12
 bgutil-ytdlp-pot-provider==2.0.2
 aiohttp==3.14.5
 beautifulsoup4==4.15.0
