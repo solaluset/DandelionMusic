@@ -190,6 +190,7 @@ class AudioController:
             "loop_label": "Loop: " + self.playlist.loop,
             "no_current_song": self.current_song is None,
             "volume": self.volume,
+            "shuffled": self.playlist.shuffled,
         }
 
         if view_data == self.last_view_data:
@@ -235,6 +236,11 @@ class AudioController:
                 row=1,
                 disabled=view_data["is_empty"],
                 emoji="🔀",
+                style=(
+                    discord.ButtonStyle.green
+                    if view_data["shuffled"]
+                    else discord.ButtonStyle.gray
+                ),
             ),
             MusicButton(
                 self.queue_callback,
@@ -363,9 +369,10 @@ class AudioController:
             return LoopState.DISABLED
         return LoopState.ENABLED
 
-    def shuffle(self):
-        self.playlist.shuffle()
+    def shuffle(self) -> bool:
+        shuffled = self.playlist.toggle_shuffle()
         self.preload_queue()
+        return shuffled
 
     def fast_forward(self, seconds: int) -> None:
         if self.mixer:
