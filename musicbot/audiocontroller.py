@@ -251,6 +251,19 @@ class AudioController:
                 emoji="⏹️",
                 style=discord.ButtonStyle.red,
             ),
+            *(
+                [
+                    MusicButton(
+                        lambda _: self.udisconnect(),
+                        custom_id="eject",
+                        row=1,
+                        emoji="⏏️",
+                        style=discord.ButtonStyle.red,
+                    )
+                ]
+                if config.ENABLE_EJECT_BUTTON
+                else []
+            ),
             MusicButton(
                 lambda _: self.volume_down(),
                 custom_id="volume_down",
