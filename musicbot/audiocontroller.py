@@ -187,7 +187,7 @@ class AudioController:
             "has_next": self.playlist.has_next(),
             "pause_emoji": "⏸️" if is_playing else "▶️",
             "is_empty": len(self.playlist) == 0,
-            "loop_label": "Loop: " + self.playlist.loop,
+            "loop": self.playlist.loop,
             "no_current_song": self.current_song is None,
             "volume": self.volume,
         }
@@ -219,7 +219,12 @@ class AudioController:
                 custom_id="loop",
                 disabled=view_data["is_empty"],
                 emoji="🔁",
-                label=view_data["loop_label"],
+                label="1" if view_data["loop"] == LoopMode.SINGLE else None,
+                style=(
+                    discord.ButtonStyle.gray
+                    if view_data["loop"] == LoopMode.OFF
+                    else discord.ButtonStyle.green
+                ),
             ),
             MusicButton(
                 self.current_song_callback,
@@ -349,6 +354,11 @@ class AudioController:
         if mode is None:
             if self.playlist.loop == LoopMode.OFF:
                 mode = LoopMode.ALL
+            elif (
+                self.playlist.loop == LoopMode.ALL
+                and config.LOOP_BUTTON_SINGLE
+            ):
+                mode = LoopMode.SINGLE
             else:
                 mode = LoopMode.OFF
 

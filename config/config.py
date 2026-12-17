@@ -64,6 +64,9 @@ class Config:
     USE_PROXY_FOR_DISCORD = True
 
     ENABLE_BUTTON_PLUGIN = True
+    # whether the loop button (and /loop without argument)
+    # cycles through single loop: off -> all -> single -> off
+    LOOP_BUTTON_SINGLE = True
 
     # replace after '0x' with desired hex code ex. '#ff0188' >> "0xff0188"
     EMBED_COLOR: int = "0x4DD4D0"  # converted to int in __init__
