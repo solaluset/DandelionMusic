@@ -79,6 +79,9 @@ class Config:
     # whether to play waiting sound
     ANNOUNCE_WAITING = True
 
+    # show a button that disconnects the bot
+    ENABLE_EJECT_BUTTON = True
+
     ENABLE_PLAYLISTS = True
 
     # if not empty, the bot will leave non-whitelisted guilds
