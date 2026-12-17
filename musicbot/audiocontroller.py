@@ -216,24 +216,11 @@ class AudioController:
                 emoji="⏭️",
             ),
             MusicButton(
-                lambda _: self.loop(),
-                custom_id="loop",
-                disabled=view_data["is_empty"],
-                emoji="🔁",
-                label="1" if view_data["loop"] == LoopMode.SINGLE else None,
-                style=(
-                    discord.ButtonStyle.gray
-                    if view_data["loop"] == LoopMode.OFF
-                    else discord.ButtonStyle.green
-                ),
-            ),
-            MusicButton(
-                self.current_song_callback,
-                check=channel_check,
-                custom_id="current_song",
+                lambda _: self.stop_player(),
+                custom_id="stop",
                 row=1,
-                disabled=view_data["no_current_song"],
-                emoji="💿",
+                emoji="⏹️",
+                style=discord.ButtonStyle.red,
             ),
             MusicButton(
                 lambda _: self.shuffle(),
@@ -248,47 +235,68 @@ class AudioController:
                 ),
             ),
             MusicButton(
+                lambda _: self.loop(),
+                custom_id="loop",
+                row=1,
+                disabled=view_data["is_empty"],
+                emoji="🔁",
+                label="1" if view_data["loop"] == LoopMode.SINGLE else None,
+                style=(
+                    discord.ButtonStyle.gray
+                    if view_data["loop"] == LoopMode.OFF
+                    else discord.ButtonStyle.green
+                ),
+            ),
+            MusicButton(
+                lambda _: self.volume_down(),
+                custom_id="volume_down",
+                row=3,
+                disabled=view_data["volume"] <= 10,
+                emoji="🔉",
+            ),
+            # display only
+            MusicButton(
+                lambda _: None,
+                custom_id="volume",
+                row=3,
+                disabled=True,
+                label=f"{view_data['volume']}%",
+            ),
+            MusicButton(
+                lambda _: self.volume_up(),
+                custom_id="volume_up",
+                row=3,
+                disabled=view_data["volume"] >= 200,
+                emoji="🔊",
+            ),
+            MusicButton(
+                self.current_song_callback,
+                check=channel_check,
+                custom_id="current_song",
+                row=2,
+                disabled=view_data["no_current_song"],
+                emoji="💿",
+            ),
+            MusicButton(
                 self.queue_callback,
                 check=channel_check,
                 custom_id="queue",
-                row=1,
+                row=2,
                 disabled=view_data["is_empty"],
                 emoji="📜",
-            ),
-            MusicButton(
-                lambda _: self.stop_player(),
-                custom_id="stop",
-                row=1,
-                emoji="⏹️",
-                style=discord.ButtonStyle.red,
             ),
             *(
                 [
                     MusicButton(
                         lambda _: self.udisconnect(),
                         custom_id="eject",
-                        row=1,
+                        row=2,
                         emoji="⏏️",
                         style=discord.ButtonStyle.red,
                     )
                 ]
                 if config.ENABLE_EJECT_BUTTON
                 else []
-            ),
-            MusicButton(
-                lambda _: self.volume_down(),
-                custom_id="volume_down",
-                row=2,
-                disabled=view_data["volume"] <= 10,
-                emoji="🔉",
-            ),
-            MusicButton(
-                lambda _: self.volume_up(),
-                custom_id="volume_up",
-                row=2,
-                disabled=view_data["volume"] >= 200,
-                emoji="🔊",
-                label=f"{view_data['volume']}%",
             ),
             timeout=None,
         )
