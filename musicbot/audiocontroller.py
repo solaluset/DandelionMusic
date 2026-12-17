@@ -538,7 +538,7 @@ class AudioController:
         track: str,
         *,
         priority: bool = False,
-        shuffle: bool = True,
+        shuffle: bool = False,
     ):
         # reset timer
         await self.timer.start(True)
