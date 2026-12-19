@@ -644,7 +644,7 @@ class Music(commands.Cog):
         pages = []
         i = 1
         for part in chunks(json.loads(playlist.songs_json), 25):
-            embed = Embed(title=playlist.name)
+            embed = Embed(title=playlist.name, color=config.EMBED_COLOR)
             for song in part:
                 url = song["url"]
                 title = song["title"] or url_regex.fullmatch(url).group("bare")
