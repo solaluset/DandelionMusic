@@ -1,4 +1,5 @@
 import random
+import weakref
 from collections import deque
 from enum import StrEnum
 from itertools import chain
@@ -62,6 +63,8 @@ class Playlist:
                 )
             else:
                 self._original_order.append(track_id)
+            # remove song from order after it is garbage collected
+            weakref.finalize(track, self._remove_from_original_order, track_id)
             # keep new songs shuffled in, but never before the current one
             self.playque.insert(
                 random.randint(1, len(self.playque) or 1), track
@@ -154,6 +157,10 @@ class Playlist:
             self.playque.extend(original)
             self.playque.rotate(-original.index(first))
         self._original_order = None
+
+    def _remove_from_original_order(self, id_: int) -> None:
+        if self._original_order is not None:
+            self._original_order.remove(id_)
 
     def clear(self):
         if self.playque:
