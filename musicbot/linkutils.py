@@ -1,11 +1,12 @@
 import asyncio
+import json
 import re
 import sys
 from enum import Enum, auto
 from mimetypes import guess_type
 from multiprocessing import current_process
 from traceback import print_exc
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from aiohttp import ClientSession
 from bs4 import BeautifulSoup
@@ -60,6 +61,27 @@ spotify_regex = re.compile(
     r"^https?://open\.spotify\.com/([^/]+/)?"
     r"(?P<type>track|playlist|album)/(?P<code>\w+)"
 )
+deezer_regex = re.compile(
+    r"^https?://(?:www\.)?deezer\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?"
+    r"(?P<type>track|album|playlist)/(?P<code>\d+)"
+)
+deezer_short_regex = re.compile(
+    r"^https?://(?:link\.deezer\.com|deezer\.page\.link)/"
+)
+apple_music_regex = re.compile(
+    r"^https?://(?:geo\.)?music\.apple\.com/(?:(?P<country>[a-z]{2})/)?"
+    r"(?P<type>album|song|playlist)/(?:[^/?#]+/)?(?P<code>[^/?#]+)"
+)
+tidal_regex = re.compile(
+    r"^https?://(?:listen\.|www\.)?tidal\.com/(?:browse/)?"
+    r"(?P<type>track|album|playlist)/(?:[^/?#]+/)?(?P<code>[\w-]+)"
+)
+MUSIC_SERVICE_REGEXES = (
+    deezer_regex,
+    deezer_short_regex,
+    apple_music_regex,
+    tidal_regex,
+)
 tiktok_photo_regex = re.compile(
     r"^(?P<pre>https?://www\.tiktok\.com/[^/]+)/photo/"
 )
@@ -82,6 +104,8 @@ async def stop():
 
 class SiteTypes(Enum):
     SPOTIFY = auto()
+    # Deezer, Apple Music, Tidal: metadata only, audio is searched on YouTube
+    MUSIC_SERVICE = auto()
     YT_DLP = auto()
     CUSTOM = auto()
     UNKNOWN = auto()
@@ -175,6 +199,176 @@ def fetch_playlist_with_api(
     return links
 
 
+async def get_json(url: str, **params) -> dict:
+    async with _session.get(url, params=params) as response:
+        response.raise_for_status()
+        # Apple sends JSON as text/javascript
+        return await response.json(content_type=None)
+
+
+def _search_one(query: str) -> dict | None:
+    # use sync function because we're already in executor
+    results = loader._search_youtube(query)
+    return results[0] if results else None
+
+
+def _entry(url: str, artist: str, title: str) -> dict:
+    if artist:
+        title = f"{artist} - {title}"
+    return {"url": url, "_type": "url", "title": title}
+
+
+async def fetch_music_service(url: str) -> dict | list[dict] | None:
+    """Searches YouTube for a song from Deezer, Apple Music or Tidal
+    or returns the songs of an album or playlist as lazy entries"""
+
+    if deezer_short_regex.match(url):
+        async with _session.get(url) as response:
+            url = str(response.url)
+
+    if match := deezer_regex.match(url):
+        return await _fetch_deezer(match.group("type"), match.group("code"))
+    if match := apple_music_regex.match(url):
+        return await _fetch_apple_music(url, match)
+    if match := tidal_regex.match(url):
+        return await _fetch_tidal(match.group("type"), match.group("code"))
+    return None
+
+
+async def _fetch_deezer(type_: str, code: str) -> dict | list[dict] | None:
+    api = f"https://api.deezer.com/{type_}/{code}"
+    if type_ == "track":
+        track = await get_json(api)
+        if "error" in track:
+            return None
+        return _search_one(f"{track['artist']['name']} - {track['title']}")
+
+    entries = []
+    next_url = api + "/tracks"
+    params = {"limit": 100}
+    while next_url:
+        page = await get_json(next_url, **params)
+        params = {}
+        if "error" in page:
+            break
+        entries.extend(
+            _entry(t["link"], t["artist"]["name"], t["title"])
+            for t in page["data"]
+        )
+        next_url = page.get("next")
+    return entries
+
+
+async def _itunes_lookup(ids: list[str], country: str, **params) -> list[dict]:
+    results = []
+    # the API accepts up to 200 IDs at once
+    for i in range(0, len(ids), 200):
+        data = await get_json(
+            "https://itunes.apple.com/lookup",
+            id=",".join(ids[i : i + 200]),
+            country=country,
+            **params,
+        )
+        results.extend(data.get("results", []))
+    return results
+
+
+def _apple_entry(track: dict) -> dict:
+    return _entry(
+        track["trackViewUrl"].split("&uo=")[0],
+        track["artistName"],
+        track["trackName"],
+    )
+
+
+async def _fetch_apple_music(
+    url: str, match: re.Match
+) -> dict | list[dict] | None:
+    type_ = match.group("type")
+    code = match.group("code")
+    country = match.group("country") or "us"
+    song_id = parse_qs(urlparse(url).query).get("i", [None])[0]
+
+    if type_ == "song" or song_id:
+        tracks = await _itunes_lookup([song_id or code], country)
+        if not tracks:
+            return None
+        track = tracks[0]
+        return _search_one(f"{track['artistName']} - {track['trackName']}")
+
+    if type_ == "album":
+        results = await _itunes_lookup(
+            [code], country, entity="song", limit=200
+        )
+        return [
+            _apple_entry(r) for r in results if r.get("wrapperType") == "track"
+        ]
+
+    # playlists are not in the public API, but the page lists their songs
+    soup = await get_soup(url)
+    song_ids = []
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(script.string or "")
+        except ValueError:
+            continue
+        if not isinstance(data, dict) or data.get("@type") != "MusicPlaylist":
+            continue
+        for track in data.get("track", []):
+            if track_url := track.get("url"):
+                song_ids.append(track_url.rstrip("/").rsplit("/", 1)[-1])
+    by_id = {
+        str(r["trackId"]): r
+        for r in await _itunes_lookup(song_ids, country)
+        if r.get("wrapperType") == "track"
+    }
+    return [_apple_entry(by_id[i]) for i in song_ids if i in by_id]
+
+
+async def _fetch_tidal(type_: str, code: str) -> dict | list[dict] | None:
+    # the embed player is public and renders the track list
+    soup = await get_soup(f"https://embed.tidal.com/{type_}s/{code}")
+
+    # track metadata passed to the media session, keyed by track ID
+    meta = {}
+    for script in soup.find_all("script"):
+        text = script.string or ""
+        start = text.find("tidalMediaSessionMetadata=")
+        if start != -1:
+            start = text.index("{", start)
+            meta, _ = json.JSONDecoder().raw_decode(text, start)
+            break
+
+    # the list keeps the playlist order, metadata is sorted by ID
+    entries = []
+    for item in soup.find_all("list-item", attrs={"product-type": "track"}):
+        track_id = item["product-id"]
+        title = item.find(attrs={"slot": "title"})
+        artist = item.find(attrs={"slot": "artist"})
+        artist = (
+            ", ".join(a.get_text(strip=True) for a in artist.find_all("a"))
+            if artist
+            else ""
+        ) or meta.get(track_id, {}).get("artist", "")
+        title = (
+            title.get_text(strip=True)
+            if title
+            else meta.get(track_id, {}).get("title")
+        )
+        if title:
+            entries.append(
+                _entry(f"https://tidal.com/track/{track_id}", artist, title)
+            )
+
+    if type_ != "track":
+        return entries
+    if entries:
+        return _search_one(entries[0]["title"])
+    if track := meta.get(code):
+        return _search_one(f"{track['artist']} - {track['title']}")
+    return None
+
+
 def get_urls(content: str) -> list[str]:
     return [m[0] for m in url_regex.findall(content)]
 
@@ -192,6 +386,10 @@ def identify_url(url: str) -> SiteTypes | ExtractorT:
 
     if spotify_regex.match(url):
         return SiteTypes.SPOTIFY
+
+    # checked before yt-dlp, which only reports Deezer as DRM protected
+    if any(regex.match(url) for regex in MUSIC_SERVICE_REGEXES):
+        return SiteTypes.MUSIC_SERVICE
 
     if ie := get_ie(url):
         return ie
