@@ -1,6 +1,7 @@
 import random
 from collections import deque
 from enum import StrEnum
+from itertools import chain
 
 from discord import Embed
 
@@ -30,6 +31,9 @@ class Playlist:
 
         self.loop = LoopMode.OFF
 
+        # id() of songs in the order they were added, used to unshuffle
+        self._original_order: list[int] | None = None
+
     def __len__(self):
         return len(self.playque)
 
@@ -39,13 +43,30 @@ class Playlist:
     def __getitem__(self, key: int) -> Song:
         return self.playque[key]
 
+    @property
+    def shuffled(self) -> bool:
+        return self._original_order is not None
+
     def add_name(self, trackname: str):
         if self.trackname_history and self.trackname_history[-1] == trackname:
             return
         self.trackname_history.append(trackname)
 
     def add(self, track: Song, priority: bool = False):
-        if priority:
+        if self._original_order is not None:
+            track_id = id(track)
+            if priority and self.playque:
+                self._original_order.insert(
+                    self._original_order.index(id(self.playque[0])) + 1,
+                    track_id,
+                )
+            else:
+                self._original_order.append(track_id)
+            # keep new songs shuffled in, but never before the current one
+            self.playque.insert(
+                random.randint(1, len(self.playque) or 1), track
+            )
+        elif priority:
             self.playque.insert(1, track)
         else:
             self.playque.append(track)
@@ -95,10 +116,44 @@ class Playlist:
 
         return self.playque[0]
 
-    def shuffle(self):
+    def toggle_shuffle(self) -> bool:
+        """
+        Turns shuffle mode on or off and returns the new state
+        """
+
+        if self._original_order is None:
+            self._shuffle()
+            return True
+        else:
+            self._unshuffle()
+            return False
+
+    def _shuffle(self):
+        self._original_order = [
+            id(song) for song in chain(self.playhistory, self.playque)
+        ]
+        if not self.playque:
+            return
         first = self.playque.popleft()
         random.shuffle(self.playque)
         self.playque.appendleft(first)
+
+    def _unshuffle(self):
+        """
+        Restores the order the songs were added in
+        """
+
+        if self.playque:
+            first = self.playque[0]
+            # ValueError is not expected here - every song must go through add()
+            original = sorted(
+                self.playque,
+                key=lambda song: self._original_order.index(id(song)),
+            )
+            self.playque.clear()
+            self.playque.extend(original)
+            self.playque.rotate(-original.index(first))
+        self._original_order = None
 
     def clear(self):
         if self.playque:
@@ -109,6 +164,8 @@ class Playlist:
     def empty(self):
         self.playque.clear()
         self.playhistory.clear()
+        if self._original_order:
+            self._original_order.clear()
 
     def queue_embed(self) -> Embed:
         return songs_embed(

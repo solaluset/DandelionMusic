@@ -219,8 +219,10 @@ class Music(commands.Cog):
     )
     @active_only
     async def _shuffle(self, ctx: AudioContext):
-        ctx.audiocontroller.shuffle()
-        await ctx.send("Shuffled queue :twisted_rightwards_arrows:")
+        if ctx.audiocontroller.shuffle():
+            await ctx.send("Shuffle on :twisted_rightwards_arrows:")
+        else:
+            await ctx.send("Shuffle off, original order restored")
 
     @commands.hybrid_command(
         name="pause",
