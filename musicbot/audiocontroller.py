@@ -239,7 +239,6 @@ class AudioController:
                 lambda _: self.shuffle(),
                 custom_id="shuffle",
                 row=1,
-                disabled=view_data["is_empty"],
                 emoji="🔀",
                 style=(
                     discord.ButtonStyle.green

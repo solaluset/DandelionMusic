@@ -217,7 +217,6 @@ class Music(commands.Cog):
         help=config.HELP_SHUFFLE_SHORT,
         aliases=["sh"],
     )
-    @active_only
     async def _shuffle(self, ctx: AudioContext):
         if ctx.audiocontroller.shuffle():
             await ctx.send("Shuffle on :twisted_rightwards_arrows:")
