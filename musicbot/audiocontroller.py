@@ -187,9 +187,10 @@ class AudioController:
             "has_next": self.playlist.has_next(),
             "pause_emoji": "⏸️" if is_playing else "▶️",
             "is_empty": len(self.playlist) == 0,
-            "loop_label": "Loop: " + self.playlist.loop,
+            "loop": self.playlist.loop,
             "no_current_song": self.current_song is None,
             "volume": self.volume,
+            "shuffled": self.playlist.shuffled,
         }
 
         if view_data == self.last_view_data:
@@ -215,36 +216,6 @@ class AudioController:
                 emoji="⏭️",
             ),
             MusicButton(
-                lambda _: self.loop(),
-                custom_id="loop",
-                disabled=view_data["is_empty"],
-                emoji="🔁",
-                label=view_data["loop_label"],
-            ),
-            MusicButton(
-                self.current_song_callback,
-                check=channel_check,
-                custom_id="current_song",
-                row=1,
-                disabled=view_data["no_current_song"],
-                emoji="💿",
-            ),
-            MusicButton(
-                lambda _: self.shuffle(),
-                custom_id="shuffle",
-                row=1,
-                disabled=view_data["is_empty"],
-                emoji="🔀",
-            ),
-            MusicButton(
-                self.queue_callback,
-                check=channel_check,
-                custom_id="queue",
-                row=1,
-                disabled=view_data["is_empty"],
-                emoji="📜",
-            ),
-            MusicButton(
                 lambda _: self.stop_player(),
                 custom_id="stop",
                 row=1,
@@ -252,19 +223,80 @@ class AudioController:
                 style=discord.ButtonStyle.red,
             ),
             MusicButton(
+                lambda _: self.shuffle(),
+                custom_id="shuffle",
+                row=1,
+                disabled=view_data["is_empty"],
+                emoji="🔀",
+                style=(
+                    discord.ButtonStyle.green
+                    if view_data["shuffled"]
+                    else discord.ButtonStyle.gray
+                ),
+            ),
+            MusicButton(
+                lambda _: self.loop(),
+                custom_id="loop",
+                row=1,
+                disabled=view_data["is_empty"],
+                emoji="🔁",
+                label="1" if view_data["loop"] == LoopMode.SINGLE else None,
+                style=(
+                    discord.ButtonStyle.gray
+                    if view_data["loop"] == LoopMode.OFF
+                    else discord.ButtonStyle.green
+                ),
+            ),
+            MusicButton(
                 lambda _: self.volume_down(),
                 custom_id="volume_down",
-                row=2,
+                row=3,
                 disabled=view_data["volume"] <= 10,
                 emoji="🔉",
+            ),
+            # display only
+            MusicButton(
+                lambda _: None,
+                custom_id="volume",
+                row=3,
+                disabled=True,
+                label=f"{view_data['volume']}%",
             ),
             MusicButton(
                 lambda _: self.volume_up(),
                 custom_id="volume_up",
-                row=2,
+                row=3,
                 disabled=view_data["volume"] >= 200,
                 emoji="🔊",
-                label=f"{view_data['volume']}%",
+            ),
+            MusicButton(
+                self.current_song_callback,
+                check=channel_check,
+                custom_id="current_song",
+                row=2,
+                disabled=view_data["no_current_song"],
+                emoji="💿",
+            ),
+            MusicButton(
+                self.queue_callback,
+                check=channel_check,
+                custom_id="queue",
+                row=2,
+                disabled=view_data["is_empty"],
+                emoji="📜",
+            ),
+            *(
+                [
+                    MusicButton(
+                        lambda _: self.udisconnect(),
+                        custom_id="eject",
+                        row=2,
+                        emoji="⏏️",
+                        style=discord.ButtonStyle.red,
+                    )
+                ]
+                if config.ENABLE_EJECT_BUTTON
+                else []
             ),
             timeout=None,
         )
@@ -336,6 +368,11 @@ class AudioController:
         if mode is None:
             if self.playlist.loop == LoopMode.OFF:
                 mode = LoopMode.ALL
+            elif (
+                self.playlist.loop == LoopMode.ALL
+                and config.LOOP_BUTTON_SINGLE
+            ):
+                mode = LoopMode.SINGLE
             else:
                 mode = LoopMode.OFF
 
@@ -350,9 +387,10 @@ class AudioController:
             return LoopState.DISABLED
         return LoopState.ENABLED
 
-    def shuffle(self):
-        self.playlist.shuffle()
+    def shuffle(self) -> bool:
+        shuffled = self.playlist.toggle_shuffle()
         self.preload_queue()
+        return shuffled
 
     def fast_forward(self, seconds: int) -> None:
         if self.mixer:
