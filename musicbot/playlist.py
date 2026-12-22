@@ -67,7 +67,8 @@ class Playlist:
             weakref.finalize(track, self._remove_from_original_order, track_id)
             # keep new songs shuffled in, but never before the current one
             self.playque.insert(
-                random.randint(1, len(self.playque) or 1), track
+                1 if priority else random.randint(1, len(self.playque) or 1),
+                track,
             )
         elif priority:
             self.playque.insert(1, track)
