@@ -2,7 +2,7 @@
 
 
 # DandelionMusic
-A Discord music bot written in Python with support for Youtube, SoundCloud, Spotify, Bandcamp, Twitter, and custom files.
+A Discord music bot written in Python with support for Youtube, SoundCloud, Spotify, Deezer, Apple Music, Tidal, Bandcamp, Twitter, and custom files.
 
 ### Keep in mind:
 * The Wiki may have the answer you are looking for https://github.com/solaluset/DandelionMusic/wiki
@@ -70,7 +70,7 @@ After the bot has joined your server, use ```d!help``` to display help and comma
 
 
 ```
-d!p [link/video title/key words/playlist-link/soundcloud link/spotify link/bandcamp link/twitter link]
+d!p [link/video title/key words/playlist-link/soundcloud link/spotify link/deezer link/apple music link/tidal link/bandcamp link/twitter link]
 ```
 
 * Plays the audio of supported website

@@ -20,6 +20,7 @@ from musicbot.linkutils import (
     GENERIC_IE,
     ExtractorT,
     SiteTypes,
+    fetch_music_service,
     fetch_spotify,
     fix_tiktok_url,
     get_ie,
@@ -157,6 +158,12 @@ def _load_song(track: str) -> Song | list[Song] | None:
             raise SongError(config.SONGINFO_ERROR) from e
         if isinstance(data, list):
             data = [{"url": url, "_type": "url"} for url in data]
+
+    elif host == SiteTypes.MUSIC_SERVICE:
+        try:
+            data = _loop.run_until_complete(fetch_music_service(track))
+        except ClientResponseError as e:
+            raise SongError(config.SONGINFO_ERROR) from e
 
     elif host == SiteTypes.CUSTOM:
         data = _extract_info(track, GENERIC_IE)
